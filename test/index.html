@@ -126,11 +126,9 @@
                     <span id="tenantBadge" class="status-badge bg-dark border">tenant: --</span>
                 </div>
                 <div class="d-flex align-items-center gap-2">
-                    <!-- Channel selector -->
+                    <!-- Channel selector (populated from config) -->
                     <div class="btn-group btn-group-sm" id="channelBtns">
                         <button class="btn btn-outline-light channel-btn active" data-channel="general">general</button>
-                        <button class="btn btn-outline-light channel-btn" data-channel="shipping">shipping</button>
-                        <button class="btn btn-outline-light channel-btn" data-channel="assembly">assembly</button>
                     </div>
                     <button class="btn btn-sm btn-outline-danger" onclick="resetData()">
                         <i class="bi bi-trash3"></i> Reset
@@ -249,22 +247,36 @@ async function init() {
             badge.className = 'status-badge bg-warning text-dark';
             badge.innerHTML = '<i class="bi bi-bug"></i> Mock Mode';
         }
+
+        // Build channel buttons from config
+        if (res.channels && res.channels.length) {
+            const btnGroup = document.getElementById('channelBtns');
+            btnGroup.innerHTML = '';
+            res.channels.forEach((ch, i) => {
+                const btn = document.createElement('button');
+                btn.className = 'btn btn-outline-light channel-btn' + (i === 0 ? ' active' : '');
+                btn.dataset.channel = ch;
+                btn.textContent = ch;
+                btnGroup.appendChild(btn);
+            });
+            channel = res.channels[0];
+        }
     } catch (e) {
         log('err', 'Failed to load config: ' + e.message);
     }
 
-    // Channel buttons
-    document.querySelectorAll('.channel-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-            document.querySelectorAll('.channel-btn').forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-            channel = btn.dataset.channel;
-            localLastId = 0;
-            extLastId = 0;
-            document.getElementById('localMessages').innerHTML = '';
-            document.getElementById('extMessages').innerHTML = '';
-            refresh();
-        });
+    // Channel buttons (click handler via delegation)
+    document.getElementById('channelBtns').addEventListener('click', function(e) {
+        const btn = e.target.closest('.channel-btn');
+        if (!btn) return;
+        document.querySelectorAll('.channel-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        channel = btn.dataset.channel;
+        localLastId = 0;
+        extLastId = 0;
+        document.getElementById('localMessages').innerHTML = '';
+        document.getElementById('extMessages').innerHTML = '';
+        refresh();
     });
 
     // Track which side is active (for paste targeting)

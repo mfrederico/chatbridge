@@ -96,8 +96,19 @@ switch ($adapterType) {
         break;
 }
 
+// ── Build channel map from config ────────────────────────────────
+// Supports channel_{local} = {external} entries in any adapter section
+$channelMap = [];
+$adapterConfig = $config[$adapterType] ?? [];
+foreach ($adapterConfig as $key => $val) {
+    if (str_starts_with($key, 'channel_')) {
+        $localName = substr($key, 8); // strip "channel_"
+        $channelMap[$localName] = $val;
+    }
+}
+
 // ── Bridge instance ─────────────────────────────────────────────
-$bridge = new Bridge($tenantId, $adapter, $syncDb);
+$bridge = new Bridge($tenantId, $adapter, $syncDb, $channelMap);
 
 // ── Local message store (simulates the host app's DB) ───────────
 $localPdo = new PDO("sqlite:{$localDb}", null, null, [
@@ -126,12 +137,16 @@ try {
     match (true) {
 
         // Config info (so the UI knows what adapter is active)
-        $method === 'GET' && $path === '/api/config' => (function () use ($tenantId, $adapterType) {
+        $method === 'GET' && $path === '/api/config' => (function () use ($tenantId, $adapterType, $channelMap) {
+            // Return configured channels, or defaults
+            $channels = !empty($channelMap) ? array_keys($channelMap) : ['general', 'shipping', 'assembly'];
             echo json_encode([
                 'ok'       => true,
                 'tenant'   => $tenantId,
                 'adapter'  => $adapterType,
                 'is_live'  => $adapterType !== 'mock',
+                'channels' => $channels,
+                'channel_map' => $channelMap,
             ]);
         })(),
 
