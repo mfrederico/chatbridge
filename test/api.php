@@ -59,21 +59,17 @@ switch ($adapterType) {
             $dc['public_key'] ?? null,
             $dc['guild_id'] ?? null,
         );
-        // Pre-load channel list so name resolution works
-        if (!empty($dc['guild_id'])) {
-            try {
-                $adapter->loadChannels();
-            } catch (\Throwable $e) {
-                // loadChannels failed — fall through, explicit maps still work
+        // Seed adapter channel cache from config (channelid_{name} = {id})
+        // This avoids needing to call the Discord API at startup
+        foreach ($dc as $key => $val) {
+            if (str_starts_with($key, 'channelid_')) {
+                $chName = substr($key, 10); // strip "channelid_"
+                $adapter->mapChannel($chName, $val);
             }
         }
-        // Also apply any explicit channel mappings from config (these always work)
-        foreach ($dc as $key => $val) {
-            if (str_starts_with($key, 'channel_')) {
-                $name = substr($key, 8);
-                // Map the Discord channel name to its ID if we know it
-                // This ensures the adapter can resolve names even if loadChannels() failed
-            }
+        // Try loading from API too (supplements config, may fail in built-in server)
+        if (!empty($dc['guild_id'])) {
+            try { $adapter->loadChannels(); } catch (\Throwable $e) {}
         }
         break;
 

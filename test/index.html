@@ -197,7 +197,16 @@
                     <span class="badge bg-info" id="extCount">0</span>
                 </div>
                 <div class="chat-messages" id="extMessages"></div>
-                <div class="chat-input">
+                <!-- Live mode notice (shown when using real adapter) -->
+                <div class="chat-input" id="extLiveNotice" style="display:none">
+                    <div class="text-center py-3">
+                        <i class="bi bi-broadcast text-success" style="font-size:1.5rem"></i>
+                        <p class="mb-1 mt-2"><strong>Live Mode</strong></p>
+                        <p class="text-muted small mb-0">Messages come from your real <span id="livePlatformName">Discord</span> channel.<br>Type there to send messages to the local app.</p>
+                    </div>
+                </div>
+                <!-- Mock mode input (shown in mock mode) -->
+                <div class="chat-input" id="extMockInput">
                     <div class="input-group input-group-sm mb-2">
                         <span class="input-group-text">From</span>
                         <input type="text" class="form-control" id="extAuthor" value="Bob (Discord)" placeholder="External user">
@@ -243,9 +252,14 @@ async function init() {
             badge.className = 'status-badge bg-success';
             badge.innerHTML = '<i class="bi bi-broadcast"></i> LIVE: ' + res.adapter;
             document.getElementById('extChannelName').textContent = '(' + res.adapter + ')';
+            document.getElementById('extMockInput').style.display = 'none';
+            document.getElementById('extLiveNotice').style.display = 'block';
+            document.getElementById('livePlatformName').textContent = res.adapter.charAt(0).toUpperCase() + res.adapter.slice(1);
         } else {
             badge.className = 'status-badge bg-warning text-dark';
             badge.innerHTML = '<i class="bi bi-bug"></i> Mock Mode';
+            document.getElementById('extMockInput').style.display = 'block';
+            document.getElementById('extLiveNotice').style.display = 'none';
         }
 
         // Build channel buttons from config

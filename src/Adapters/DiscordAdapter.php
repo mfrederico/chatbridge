@@ -201,7 +201,6 @@ class DiscordAdapter implements PlatformAdapter
         }
 
         $channels = $this->api("GET", "/guilds/{$this->guildId}/channels");
-        $this->channelCache = [];
         foreach ($channels as $ch) {
             if (($ch['type'] ?? -1) === 0) { // text channels only
                 $this->channelCache[$ch['name']] = (string) $ch['id'];
@@ -302,9 +301,13 @@ class DiscordAdapter implements PlatformAdapter
             return $this->channelCache[$channel];
         }
 
-        // Try loading from guild
-        if ($this->guildId && empty($this->channelCache)) {
-            $this->loadChannels();
+        // Try loading from guild (always attempt if not found)
+        if ($this->guildId) {
+            try {
+                $this->loadChannels();
+            } catch (\Throwable $e) {
+                // API may be unreachable
+            }
             if (isset($this->channelCache[$channel])) {
                 return $this->channelCache[$channel];
             }
