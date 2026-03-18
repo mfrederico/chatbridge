@@ -216,6 +216,18 @@ function forwardToWebhook(string $webhookUrl, array $event): void
     echo "    → webhook: " . ($status ? 'bridged' : 'skipped') . "\n";
 }
 
+// ── Load channel name map ────────────────────────────────────────
+$channelNames = []; // channel_id → channel_name
+echo "[*] Loading channel list...\n";
+$guildChannels = discordApi('GET', "/guilds/{$guildId}/channels", $botToken);
+foreach ($guildChannels as $ch) {
+    if (($ch['type'] ?? -1) === 0) { // text channels only
+        $channelNames[$ch['id']] = $ch['name'];
+        echo "    #{$ch['name']} → {$ch['id']}\n";
+    }
+}
+echo "[+] " . count($channelNames) . " text channels loaded\n\n";
+
 // ── Main Loop ───────────────────────────────────────────────────
 $sock = wsConnect($gatewayUrl);
 echo "[+] Connected to gateway\n";
@@ -291,7 +303,11 @@ while (true) {
                         $msgId   = $d['id'] ?? '';
                         $chId    = $d['channel_id'] ?? '';
 
-                        echo "[{$t}] #{$chId} {$author}: " . substr($content, 0, 80) . "\n";
+                        $chName = $channelNames[$chId] ?? $chId;
+                        echo "[{$t}] #{$chName} {$author}: " . substr($content, 0, 80) . "\n";
+
+                        // Inject channel name so the webhook doesn't need to call Discord API
+                        $d['_channel_name'] = $chName;
 
                         // Forward full event to webhook
                         forwardToWebhook($webhookUrl, ['t' => $t, 'd' => $d]);

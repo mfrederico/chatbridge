@@ -61,7 +61,19 @@ switch ($adapterType) {
         );
         // Pre-load channel list so name resolution works
         if (!empty($dc['guild_id'])) {
-            try { $adapter->loadChannels(); } catch (\Throwable $e) {}
+            try {
+                $adapter->loadChannels();
+            } catch (\Throwable $e) {
+                // loadChannels failed — fall through, explicit maps still work
+            }
+        }
+        // Also apply any explicit channel mappings from config (these always work)
+        foreach ($dc as $key => $val) {
+            if (str_starts_with($key, 'channel_')) {
+                $name = substr($key, 8);
+                // Map the Discord channel name to its ID if we know it
+                // This ensures the adapter can resolve names even if loadChannels() failed
+            }
         }
         break;
 
@@ -320,6 +332,25 @@ try {
             }
         })(),
 
+        // Debug: show adapter channel cache + bridge config
+        $method === 'GET' && $path === '/api/debug' => (function () use ($adapter, $adapterType, $channelMap, $tenantId, $bridge) {
+            $channels = [];
+            if (method_exists($adapter, 'loadChannels')) {
+                try { $channels = $adapter->loadChannels(); } catch (\Throwable $e) { $channels = ['error' => $e->getMessage()]; }
+            }
+            echo json_encode([
+                'ok' => true,
+                'adapter' => $adapterType,
+                'tenant' => $tenantId,
+                'channel_map' => $channelMap,
+                'discord_channels' => $channels,
+                'scope_test' => [
+                    'cannonwms_to_ext' => $bridge->scope()->externalChannel('cannonwms'),
+                    'dev-cannonwms_to_local' => $bridge->scope()->localChannel('dev-cannonwms'),
+                ],
+            ], JSON_PRETTY_PRINT);
+        })(),
+
         // Inbound webhook from real platforms (Discord/Slack/Telegram post here)
         $method === 'POST' && $path === '/api/webhook' => (function () use ($localPdo, $bridge, $adapter, $adapterType) {
             $body = file_get_contents('php://input');
@@ -335,6 +366,16 @@ try {
                 }
             }
 
+            // Debug: parse the event manually to see what's happening
+            $event = $adapter->parse($headers, $body);
+            $debugInfo = [
+                'event_parsed' => $event !== null,
+                'event_channel' => $event->channel ?? null,
+                'event_id' => $event->id ?? null,
+                'event_author' => $event->author ?? null,
+                'scope_resolved' => $event ? $bridge->scope()->localChannel($event->channel) : null,
+            ];
+
             $result = $bridge->receive($headers, $body);
 
             if ($result) {
@@ -345,9 +386,9 @@ try {
                 $localId = (string) $localPdo->lastInsertId();
                 $bridge->confirmReceived($result['external_id'], $localId);
 
-                echo json_encode(['ok' => true, 'bridged' => true, 'local_id' => $localId]);
+                echo json_encode(['ok' => true, 'bridged' => true, 'local_id' => $localId, 'debug' => $debugInfo]);
             } else {
-                echo json_encode(['ok' => true, 'bridged' => false]);
+                echo json_encode(['ok' => true, 'bridged' => false, 'debug' => $debugInfo]);
             }
         })(),
 

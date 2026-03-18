@@ -237,8 +237,8 @@ class DiscordAdapter implements PlatformAdapter
             );
         }
 
-        // Resolve channel name from ID (reverse lookup)
-        $channelName = $this->resolveChannelName($data['channel_id']);
+        // Resolve channel name from ID (reverse lookup, with gateway bot hint)
+        $channelName = $this->resolveChannelName($data['channel_id'], $data['_channel_name'] ?? null);
 
         return new InboundEvent(
             type: InboundEvent::TYPE_CREATE,
@@ -257,7 +257,7 @@ class DiscordAdapter implements PlatformAdapter
             return null;
         }
 
-        $channelName = $this->resolveChannelName($data['channel_id']);
+        $channelName = $this->resolveChannelName($data['channel_id'], $data['_channel_name'] ?? null);
 
         return new InboundEvent(
             type: InboundEvent::TYPE_EDIT,
@@ -275,7 +275,7 @@ class DiscordAdapter implements PlatformAdapter
             return null;
         }
 
-        $channelName = $this->resolveChannelName($data['channel_id'] ?? '');
+        $channelName = $this->resolveChannelName($data['channel_id'] ?? '', $data['_channel_name'] ?? null);
 
         return new InboundEvent(
             type: InboundEvent::TYPE_DELETE,
@@ -315,9 +315,13 @@ class DiscordAdapter implements PlatformAdapter
 
     /**
      * Reverse lookup: channel ID → name.
+     * Accepts optional hint (e.g. from gateway bot's _channel_name injection).
      */
-    private function resolveChannelName(string $channelId): string
+    private function resolveChannelName(string $channelId, ?string $hint = null): string
     {
+        if ($hint) {
+            return $hint;
+        }
         $flipped = array_flip($this->channelCache);
         return $flipped[$channelId] ?? $channelId;
     }
