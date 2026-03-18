@@ -261,6 +261,133 @@ In live mode, the local panel sends real messages to your Discord/Slack/Telegram
 
 For inbound (external → local) in live mode, you need to set up webhooks pointing to `/api/webhook` on your test server, or run a gateway bot process.
 
+## How To: Discord (Step by Step)
+
+Complete walkthrough to get ChatBridge talking to Discord.
+
+### 1. Create a Discord Server
+
+Skip this if you already have one. Open https://discord.com/app in your browser (no install needed), click the **+** button in the left sidebar, and create a server.
+
+### 2. Create Channels
+
+In your Discord server, create text channels matching the `{tenant}-{channel}` pattern. For example, if your tenant is `demo`:
+
+- `#demo-general`
+- `#demo-shipping`
+- `#demo-assembly`
+
+Right-click your **server name** (top of channel list) → **Copy Server ID** and save it. This is your **Guild ID**.
+
+> If you don't see "Copy Server ID", enable Developer Mode first: User Settings (gear icon) → App Settings → Advanced → Developer Mode → On.
+
+### 3. Create a Discord Bot
+
+1. Go to https://discord.com/developers/applications
+2. Click **"New Application"** → name it (e.g., `ChatBridge`) → Create
+3. Go to **Bot** (left sidebar):
+   - Click **"Reset Token"** → **copy the token** and save it somewhere safe (you can't see it again)
+   - Scroll down to **Privileged Gateway Intents**
+   - Enable **Message Content Intent** (required to read message text)
+   - Click **Save Changes**
+
+### 4. Invite the Bot to Your Server
+
+1. Still in the Discord Developer Portal, go to **OAuth2 → URL Generator** (left sidebar)
+2. Under **Scopes**, check: `bot`
+3. Under **Bot Permissions**, check:
+   - Send Messages
+   - Read Messages/View Channels
+   - Attach Files
+   - Manage Messages (for edit/delete sync)
+4. Copy the **Generated URL** at the bottom
+5. Open it in a new browser tab → select your server → **Authorize**
+
+You should see the bot appear in your server's member list (it will be offline until you run the gateway).
+
+### 5. Create config.ini
+
+```bash
+cd ~/development/chatbridge
+cp test/config.example.ini test/config.ini
+```
+
+Edit `test/config.ini`:
+
+```ini
+[bridge]
+tenant = demo
+adapter = discord
+
+[bot]
+webhook_url = "http://localhost:8899/api/webhook"
+
+[discord]
+bot_token = "paste-your-bot-token-here"
+public_key = ""
+guild_id = "paste-your-guild-id-here"
+```
+
+### 6. Run It
+
+You need two terminals:
+
+**Terminal 1** — Test server (serves the web UI + API):
+```bash
+cd ~/development/chatbridge
+php -S localhost:8899 -t test/ test/router.php
+```
+
+**Terminal 2** — Discord gateway bot (listens for Discord messages):
+```bash
+cd ~/development/chatbridge
+php test/discord-bot.php
+```
+
+You should see output like:
+```
+╔══════════════════════════════════════════════╗
+║  ChatBridge Discord Gateway Bot              ║
+╠══════════════════════════════════════════════╣
+║  Guild: 1234567890123456789                  ║
+║  Webhook: http://localhost:8899/api/webhook  ║
+╚══════════════════════════════════════════════╝
+
+[*] Fetching gateway URL...
+[+] Gateway: wss://gateway.discord.gg/?v=10&encoding=json
+[+] Bot user: ChatBridge#0 (ID: 9876543210)
+[+] Connected to gateway
+[+] Heartbeat interval: 41250ms
+[+] Identify sent
+[+] READY — session: abc123
+[*] Listening for messages...
+```
+
+### 7. Open the Test Client
+
+Open http://localhost:8899 in your browser. You now have:
+
+- **Left panel (Local App)** — type here, messages relay to Discord
+- **Right panel (External)** — in live mode, check your Discord channel directly
+- **Event log** — shows bridge relay activity
+
+### 8. Test It
+
+1. **Local → Discord**: Type a message in the left panel → it appears in your Discord `#demo-general` channel
+2. **Discord → Local**: Type a message in Discord's `#demo-general` → the gateway bot picks it up → it appears in the left panel
+3. **Files**: Paste a screenshot (Ctrl+V / Cmd+V) in either panel, or use the paperclip button
+
+### Troubleshooting
+
+| Problem | Fix |
+|---------|-----|
+| Bot token error | Make sure you copied the full token, no extra spaces |
+| "Cannot resolve Discord channel" | Your channels must match the `{tenant}-{channel}` pattern (e.g., `demo-general`) |
+| Messages not arriving from Discord | Check that **Message Content Intent** is enabled in the Bot settings |
+| Gateway bot disconnects | It auto-reconnects. If it keeps dying, check your token is valid |
+| Bot is offline in Discord | The bot only shows online while `discord-bot.php` is running |
+| "403 Missing Permissions" | Re-invite the bot with the correct permissions (step 4) |
+
 ## Project Structure
 
 ```
