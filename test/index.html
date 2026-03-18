@@ -139,9 +139,9 @@
     </div>
 
     <!-- Chat Panels -->
-    <div class="row g-3">
+    <div class="row g-3" id="chatLayout">
         <!-- Local App Panel -->
-        <div class="col-md-5">
+        <div id="localPanel" class="col-md-5">
             <div class="chat-panel">
                 <div class="chat-header d-flex align-items-center justify-content-between bg-dark">
                     <span><i class="bi bi-app-indicator"></i> Local App <small class="text-muted">(your app's messages)</small></span>
@@ -167,8 +167,8 @@
             </div>
         </div>
 
-        <!-- Bridge Arrow -->
-        <div class="col-md-2 d-flex flex-column align-items-center justify-content-center">
+        <!-- Bridge Status -->
+        <div id="bridgePanel" class="col-md-2 d-flex flex-column align-items-center justify-content-center">
             <div class="sync-arrow">
                 <i class="bi bi-arrow-left-right"></i>
             </div>
@@ -184,11 +184,18 @@
                     </div>
                     <div id="eventLog" class="card-body p-0"></div>
                 </div>
+                <!-- Channel map info (live mode) -->
+                <div id="channelMapInfo" class="card bg-dark border-secondary mt-2" style="display:none">
+                    <div class="card-header py-1 px-2">
+                        <small class="text-muted"><i class="bi bi-diagram-3"></i> Channel Map</small>
+                    </div>
+                    <div id="channelMapBody" class="card-body p-2"></div>
+                </div>
             </div>
         </div>
 
-        <!-- External Platform Panel -->
-        <div class="col-md-5">
+        <!-- External Platform Panel (mock mode only) -->
+        <div id="extPanel" class="col-md-5">
             <div class="chat-panel">
                 <div class="chat-header d-flex align-items-center justify-content-between" style="background:#0f3460">
                     <span><i class="bi bi-discord"></i> External Platform
@@ -197,15 +204,6 @@
                     <span class="badge bg-info" id="extCount">0</span>
                 </div>
                 <div class="chat-messages" id="extMessages"></div>
-                <!-- Live mode notice (shown when using real adapter) -->
-                <div class="chat-input" id="extLiveNotice" style="display:none">
-                    <div class="text-center py-3">
-                        <i class="bi bi-broadcast text-success" style="font-size:1.5rem"></i>
-                        <p class="mb-1 mt-2"><strong>Live Mode</strong></p>
-                        <p class="text-muted small mb-0">Messages come from your real <span id="livePlatformName">Discord</span> channel.<br>Type there to send messages to the local app.</p>
-                    </div>
-                </div>
-                <!-- Mock mode input (shown in mock mode) -->
                 <div class="chat-input" id="extMockInput">
                     <div class="input-group input-group-sm mb-2">
                         <span class="input-group-text">From</span>
@@ -251,15 +249,26 @@ async function init() {
         if (res.is_live) {
             badge.className = 'status-badge bg-success';
             badge.innerHTML = '<i class="bi bi-broadcast"></i> LIVE: ' + res.adapter;
-            document.getElementById('extChannelName').textContent = '(' + res.adapter + ')';
-            document.getElementById('extMockInput').style.display = 'none';
-            document.getElementById('extLiveNotice').style.display = 'block';
-            document.getElementById('livePlatformName').textContent = res.adapter.charAt(0).toUpperCase() + res.adapter.slice(1);
+            // Hide external panel, expand local + bridge
+            document.getElementById('extPanel').style.display = 'none';
+            document.getElementById('localPanel').className = 'col-md-8';
+            document.getElementById('bridgePanel').className = 'col-md-4 d-flex flex-column align-items-center justify-content-start';
+            // Show channel map
+            if (res.channel_map && Object.keys(res.channel_map).length) {
+                document.getElementById('channelMapInfo').style.display = 'block';
+                let mapHtml = '';
+                for (const [local, ext] of Object.entries(res.channel_map)) {
+                    mapHtml += `<div class="d-flex justify-content-between align-items-center mb-1">
+                        <small class="text-light">${esc(local)}</small>
+                        <small class="text-muted"><i class="bi bi-arrow-right"></i></small>
+                        <small class="text-info">#${esc(ext)}</small>
+                    </div>`;
+                }
+                document.getElementById('channelMapBody').innerHTML = mapHtml;
+            }
         } else {
             badge.className = 'status-badge bg-warning text-dark';
             badge.innerHTML = '<i class="bi bi-bug"></i> Mock Mode';
-            document.getElementById('extMockInput').style.display = 'block';
-            document.getElementById('extLiveNotice').style.display = 'none';
         }
 
         // Build channel buttons from config
