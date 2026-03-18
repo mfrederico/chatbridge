@@ -257,11 +257,12 @@ async function init() {
             if (res.channel_map && Object.keys(res.channel_map).length) {
                 document.getElementById('channelMapInfo').style.display = 'block';
                 let mapHtml = '';
+                const platform = res.adapter.charAt(0).toUpperCase() + res.adapter.slice(1);
                 for (const [local, ext] of Object.entries(res.channel_map)) {
                     mapHtml += `<div class="d-flex justify-content-between align-items-center mb-1">
-                        <small class="text-light">${esc(local)}</small>
-                        <small class="text-muted"><i class="bi bi-arrow-right"></i></small>
-                        <small class="text-info">#${esc(ext)}</small>
+                        <small class="text-info"><i class="bi bi-discord"></i> #${esc(ext)}</small>
+                        <small class="text-muted"><i class="bi bi-arrow-left-right"></i></small>
+                        <small class="text-light"><i class="bi bi-app-indicator"></i> ${esc(local)}</small>
                     </div>`;
                 }
                 document.getElementById('channelMapBody').innerHTML = mapHtml;
