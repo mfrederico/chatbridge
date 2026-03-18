@@ -473,7 +473,13 @@ function startPolling() {
 // ── Render Messages ─────────────────────────────────────────────
 function appendMessage(containerId, msg, side) {
     const container = document.getElementById(containerId);
+
+    // Dedup: skip if this message ID is already rendered
+    const msgKey = side + '-' + msg.id;
+    if (container.querySelector(`[data-msg-id="${msgKey}"]`)) return;
+
     const div = document.createElement('div');
+    div.setAttribute('data-msg-id', msgKey);
 
     const isBridged = (side === 'external' && msg.author === 'Bridge') ||
                       (side === 'local' && msg.external_id);
