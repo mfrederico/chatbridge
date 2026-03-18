@@ -230,6 +230,7 @@ let localLastId = 0;
 let extLastId = 0;
 let pollTimer = null;
 let pendingFileSide = null;  // 'local' or 'external'
+let activeSide = 'local';    // tracks which panel was last focused
 let config = {};
 
 // ── Init ────────────────────────────────────────────────────────
@@ -265,6 +266,17 @@ async function init() {
             refresh();
         });
     });
+
+    // Track which side is active (for paste targeting)
+    ['localInput', 'localAuthor'].forEach(id => {
+        document.getElementById(id).addEventListener('focus', () => activeSide = 'local');
+    });
+    ['extInput', 'extAuthor'].forEach(id => {
+        document.getElementById(id).addEventListener('focus', () => activeSide = 'external');
+    });
+
+    // Ctrl+V / Cmd+V clipboard paste for screenshots
+    document.addEventListener('paste', handlePaste);
 
     refresh();
     startPolling();
@@ -315,6 +327,53 @@ async function sendExternal() {
         log('err', 'Receive failed: ' + e.message);
     }
     setSyncStatus('idle');
+}
+
+// ── Clipboard Paste (Ctrl+V / Cmd+V) ───────────────────────────
+function handlePaste(e) {
+    const items = (e.clipboardData || e.originalEvent.clipboardData)?.items;
+    if (!items) return;
+
+    for (const item of items) {
+        // Only handle image types (screenshots, copied images)
+        if (!item.type.startsWith('image/')) continue;
+
+        e.preventDefault();
+        const blob = item.getAsFile();
+        if (!blob) return;
+
+        const side = activeSide;
+        const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+        const ext = blob.type.split('/')[1] || 'png';
+        const filename = `paste-${ts}.${ext}`;
+
+        const reader = new FileReader();
+        reader.onload = async function() {
+            const b64 = reader.result.split(',')[1];
+            const authorEl = side === 'local' ? 'localAuthor' : 'extAuthor';
+            const author = document.getElementById(authorEl).value || (side === 'local' ? 'You' : 'External User');
+            const endpoint = side === 'local' ? '/api/local/upload' : '/api/external/upload';
+
+            setSyncStatus('pasting...');
+            try {
+                const res = await api('POST', endpoint, {
+                    channel,
+                    author,
+                    caption: filename,
+                    filename,
+                    mime: blob.type,
+                    file_b64: b64,
+                });
+                log(side === 'local' ? 'out' : 'in', `Paste: ${filename} (${formatBytes(blob.size)})`);
+                await refresh();
+            } catch (e) {
+                log('err', 'Paste upload failed: ' + e.message);
+            }
+            setSyncStatus('idle');
+        };
+        reader.readAsDataURL(blob);
+        return; // handle first image only
+    }
 }
 
 // ── File Upload ─────────────────────────────────────────────────
