@@ -375,14 +375,31 @@ try {
             $result = $bridge->receive($headers, $body);
 
             if ($result) {
+                // Download first attachment if present
+                $filename = null;
+                $mime = null;
+                $fileB64 = null;
+                if (!empty($result['files'])) {
+                    $file = $result['files'][0]; // first file
+                    try {
+                        $downloaded = $adapter->downloadFile($file->url);
+                        $filename = $file->filename ?: $downloaded['filename'];
+                        $mime = $file->mime ?: $downloaded['mime'];
+                        $fileB64 = base64_encode($downloaded['data']);
+                    } catch (\Throwable $e) {
+                        // Download failed — store message without attachment
+                        error_log("File download failed: " . $e->getMessage());
+                    }
+                }
+
                 $stmt = $localPdo->prepare(
-                    "INSERT INTO local_messages (channel, author, content, external_id) VALUES (?, ?, ?, ?)"
+                    "INSERT INTO local_messages (channel, author, content, filename, mime, file_b64, external_id) VALUES (?, ?, ?, ?, ?, ?, ?)"
                 );
-                $stmt->execute([$result['channel'], $result['author'], $result['text'], $result['external_id']]);
+                $stmt->execute([$result['channel'], $result['author'], $result['text'], $filename, $mime, $fileB64, $result['external_id']]);
                 $localId = (string) $localPdo->lastInsertId();
                 $bridge->confirmReceived($result['external_id'], $localId);
 
-                echo json_encode(['ok' => true, 'bridged' => true, 'local_id' => $localId, 'debug' => $debugInfo]);
+                echo json_encode(['ok' => true, 'bridged' => true, 'local_id' => $localId, 'has_file' => $filename !== null, 'debug' => $debugInfo]);
             } else {
                 echo json_encode(['ok' => true, 'bridged' => false, 'debug' => $debugInfo]);
             }
